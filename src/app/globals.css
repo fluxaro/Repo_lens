@@ -1,26 +1,189 @@
 @import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root,
+[data-theme="light"] {
+  --bg-shell: #fafafa;
+  --bg-canvas: #f9fafb;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f4f4f5;
+  --bg-surface-hover: #f3f4f6;
+  --border-hairline: #e5e7eb;
+  --border-strong: #d1d5db;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #9ca3af;
+  --cta-primary: #18181b;
+  --cta-primary-hover: #27272a;
+  --cta-primary-text: #ffffff;
+  --accent-focus: #4f46e5;
+  --accent-focus-bg: #eef2ff;
+  --accent-hotspot: #ea580c;
+  --accent-hotspot-bg: #fff5f2;
+  --accent-hotspot-border: #fdba74;
+  --accent-emerald: #10b981;
+  --accent-emerald-bg: #ecfdf5;
+  --dot-color: #d1d5db;
+  --edge-color: #cbd5e1;
+}
+
+[data-theme="dark"] {
+  --bg-shell: #0c0c0e;
+  --bg-canvas: #111113;
+  --bg-surface: #161618;
+  --bg-surface-muted: #1f1f23;
+  --bg-surface-hover: #27272c;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --cta-primary: #fafafa;
+  --cta-primary-hover: #e4e4e7;
+  --cta-primary-text: #09090b;
+  --accent-focus: #6366f1;
+  --accent-focus-bg: rgba(99, 102, 241, 0.14);
+  --accent-hotspot: #f97316;
+  --accent-hotspot-bg: rgba(249, 115, 22, 0.1);
+  --accent-hotspot-border: rgba(249, 115, 22, 0.35);
+  --accent-emerald: #34d399;
+  --accent-emerald-bg: rgba(52, 211, 153, 0.12);
+  --dot-color: rgba(255, 255, 255, 0.12);
+  --edge-color: rgba(255, 255, 255, 0.18);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
 }
 
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-shell);
+  color: var(--text-primary);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Minimal React Flow overrides */
+.react-flow__controls {
+  box-shadow: none !important;
+  border: 1px solid var(--border-hairline) !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+  background: var(--bg-surface) !important;
+}
+
+.react-flow__controls-button {
+  background: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-hairline) !important;
+  color: var(--text-secondary) !important;
+  width: 28px !important;
+  height: 28px !important;
+}
+
+.react-flow__controls-button:last-child {
+  border-bottom: none !important;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--bg-surface-hover) !important;
+  color: var(--text-primary) !important;
+}
+
+.react-flow__controls-button svg {
+  fill: currentColor !important;
+  max-width: 12px !important;
+  max-height: 12px !important;
+}
+
+.react-flow__attribution {
+  display: none !important;
+}
+
+/* Minimal scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+/* Markdown prose inside Onboarding Guide & Q&A */
+.guide-prose {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.guide-prose h1,
+.guide-prose h2,
+.guide-prose h3 {
+  color: var(--text-primary);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin-top: 1.1em;
+  margin-bottom: 0.45em;
+}
+
+.guide-prose h3 {
+  font-size: 13.5px;
+}
+
+.guide-prose p {
+  margin-bottom: 0.7em;
+}
+
+.guide-prose ul,
+.guide-prose ol {
+  padding-left: 1.25rem;
+  margin-bottom: 0.75em;
+}
+
+.guide-prose li {
+  margin-bottom: 0.3em;
+}
+
+.guide-prose code {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+}
+
+.guide-prose pre {
+  background: var(--bg-shell);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  margin: 0.65em 0;
+}
+
+.guide-prose pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 11.5px;
 }
