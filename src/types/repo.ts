@@ -87,3 +87,19 @@ export interface RepoAnalysis {
   onboardingGuide: OnboardingGuide;
   suggestedQuestions: string[];
 }
+
+export interface DiffFileEntry {
+  filename: string;
+  status: "added" | "modified" | "removed" | "renamed" | string;
+  additions: number;
+  deletions: number;
+}
+
+export interface BranchDiffResult {
+  baseBranch: string;
+  targetBranch: string;
+  aheadBy: number;
+  behindBy: number;
+  totalCommits: number;
+  files: DiffFileEntry[];
+}

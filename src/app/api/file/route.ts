@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
       branch?: string;
       localRoot?: string;
       filePath?: string;
+      githubToken?: string;
     };
 
     const filePath = body.filePath?.trim();
@@ -42,7 +43,10 @@ export async function POST(req: NextRequest) {
 
     if (body.sourceType === "github" && body.owner && body.repo && body.branch) {
       const url = `https://raw.githubusercontent.com/${body.owner}/${body.repo}/${body.branch}/${filePath}`;
-      const res = await fetch(url);
+      const token = body.githubToken?.trim() || process.env.GITHUB_TOKEN;
+      const res = await fetch(url, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (!res.ok) {
         return NextResponse.json(
           { error: `Could not fetch ${filePath} from GitHub (${res.status}).` },

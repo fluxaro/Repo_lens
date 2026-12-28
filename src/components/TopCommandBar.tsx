@@ -5,8 +5,10 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  FileSearch,
   GitBranch,
   GitCommit,
+  GitCompareArrows,
   KeyRound,
   Loader2,
   Moon,
@@ -14,8 +16,9 @@ import {
   PanelLeftOpen,
   Search,
   Sun,
+  X,
 } from "lucide-react";
-import { RepoMeta } from "@/types/repo";
+import { BranchDiffResult, RepoMeta } from "@/types/repo";
 
 interface TopCommandBarProps {
   meta: RepoMeta;
@@ -31,6 +34,11 @@ interface TopCommandBarProps {
   onOpenKeyModal: () => void;
   onBackToLanding: () => void;
   onSelectBranch: (branch: string) => void;
+  onCompareBranches: (baseBranch: string, targetBranch: string) => void;
+  onClearDiff: () => void;
+  activeDiff: BranchDiffResult | null;
+  isComparing: boolean;
+  onOpenQuickOpen: () => void;
 }
 
 export function TopCommandBar({
@@ -47,11 +55,20 @@ export function TopCommandBar({
   onOpenKeyModal,
   onBackToLanding,
   onSelectBranch,
+  onCompareBranches,
+  onClearDiff,
+  activeDiff,
+  isComparing,
+  onOpenQuickOpen,
 }: TopCommandBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const compareRef = useRef<HTMLDivElement>(null);
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const [branchFilter, setBranchFilter] = useState("");
+  const [compareMenuOpen, setCompareMenuOpen] = useState(false);
+  const [compareBase, setCompareBase] = useState("");
+  const [compareTarget, setCompareTarget] = useState("");
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -60,6 +77,12 @@ export function TopCommandBar({
         !dropdownRef.current.contains(e.target as Node)
       ) {
         setBranchMenuOpen(false);
+      }
+      if (
+        compareRef.current &&
+        !compareRef.current.contains(e.target as Node)
+      ) {
+        setCompareMenuOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -243,6 +266,134 @@ export function TopCommandBar({
             <GitCommit className="h-3 w-3" />
             {meta.commitSha}
           </span>
+
+          {/* Branch Diff Compare Control */}
+          {meta.sourceType === "github" && branches.length > 1 && (
+            <div className="relative" ref={compareRef}>
+              {activeDiff ? (
+                <button
+                  type="button"
+                  onClick={onClearDiff}
+                  title="Clear branch diff"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-medium"
+                  style={{
+                    backgroundColor: "var(--accent-emerald-bg)",
+                    border: "1px solid var(--accent-emerald)",
+                    color: "var(--accent-emerald)",
+                  }}
+                >
+                  <GitCompareArrows className="h-3 w-3" />
+                  {activeDiff.baseBranch}..{activeDiff.targetBranch}
+                  <X className="h-3 w-3" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isComparing}
+                  onClick={() => {
+                    setCompareBase(meta.branch);
+                    setCompareTarget(
+                      branches.find((b) => b !== meta.branch) ?? meta.branch
+                    );
+                    setCompareMenuOpen((v) => !v);
+                  }}
+                  title="Compare branches"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium transition-colors hover:bg-[var(--bg-surface-hover)]"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    border: "1px solid var(--border-hairline)",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  {isComparing ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <GitCompareArrows className="h-3 w-3" />
+                  )}
+                  <span className="hidden xl:inline">Diff</span>
+                </button>
+              )}
+
+              {compareMenuOpen && (
+                <div
+                  className="absolute top-full left-0 z-40 mt-1.5 w-64 rounded-[10px] p-3"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    border: "1px solid var(--border-hairline)",
+                    boxShadow: "0 10px 30px rgba(0, 0, 0, 0.12)",
+                  }}
+                >
+                  <div
+                    className="mb-2 text-[10.5px] font-semibold uppercase tracking-wider"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    Branch Architecture Diff
+                  </div>
+                  <label
+                    className="block text-[11px]"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    Base branch
+                  </label>
+                  <select
+                    value={compareBase}
+                    onChange={(e) => setCompareBase(e.target.value)}
+                    className="mt-1 mb-2 h-7 w-full rounded-[6px] px-2 font-mono text-[11px] outline-none"
+                    style={{
+                      backgroundColor: "var(--bg-shell)",
+                      border: "1px solid var(--border-hairline)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    {branches.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+
+                  <label
+                    className="block text-[11px]"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    Compare target
+                  </label>
+                  <select
+                    value={compareTarget}
+                    onChange={(e) => setCompareTarget(e.target.value)}
+                    className="mt-1 mb-3 h-7 w-full rounded-[6px] px-2 font-mono text-[11px] outline-none"
+                    style={{
+                      backgroundColor: "var(--bg-shell)",
+                      border: "1px solid var(--border-hairline)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    {branches.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    disabled={!compareBase || !compareTarget || compareBase === compareTarget}
+                    onClick={() => {
+                      setCompareMenuOpen(false);
+                      onCompareBranches(compareBase, compareTarget);
+                    }}
+                    className="h-7 w-full rounded-[6px] text-[11.5px] font-medium disabled:opacity-50"
+                    style={{
+                      backgroundColor: "var(--cta-primary)",
+                      color: "var(--cta-primary-text)",
+                    }}
+                  >
+                    Compare Branches
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           {meta.engine && (
             <span
               className="hidden xl:inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[10px] uppercase"
@@ -320,8 +471,31 @@ export function TopCommandBar({
         </button>
       </form>
 
-      {/* Right: API Key + Theme Toggle */}
+      {/* Right: Quick Open + API Key + Theme Toggle */}
       <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenQuickOpen}
+          title="Quick Open File or Symbol (⌘P)"
+          className="inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-[11.5px] font-medium transition-colors hover:bg-[var(--bg-surface-hover)]"
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            border: "1px solid var(--border-hairline)",
+            color: "var(--text-secondary)",
+          }}
+        >
+          <FileSearch className="h-3.5 w-3.5" />
+          <kbd
+            className="hidden rounded px-1 font-mono text-[10px] sm:inline-block"
+            style={{
+              backgroundColor: "var(--bg-surface-muted)",
+              color: "var(--text-muted)",
+            }}
+          >
+            ⌘P
+          </kbd>
+        </button>
+
         <button
           type="button"
           onClick={onOpenKeyModal}

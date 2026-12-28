@@ -14,6 +14,7 @@ export async function POST(req: NextRequest) {
       repoInput?: string;
       branch?: string;
       apiKey?: string;
+      githubToken?: string;
     };
     const rawInput = body.repoInput?.trim();
 
@@ -26,7 +27,12 @@ export async function POST(req: NextRequest) {
 
     const gh = parseGitHubInput(rawInput);
     const ingested = gh
-      ? await ingestGitHubRepo(gh.owner, gh.repo, body.branch || gh.branch)
+      ? await ingestGitHubRepo(
+          gh.owner,
+          gh.repo,
+          body.branch || gh.branch,
+          body.githubToken
+        )
       : await ingestLocalRepo(rawInput);
 
     const hasKey = Boolean(body.apiKey?.trim() || process.env.GEMINI_API_KEY);

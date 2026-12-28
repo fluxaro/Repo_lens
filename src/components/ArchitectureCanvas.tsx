@@ -21,13 +21,14 @@ import {
   Minus,
   Plus,
 } from "lucide-react";
-import { ArchEdgeData, ArchNodeData } from "@/types/repo";
+import { ArchEdgeData, ArchNodeData, BranchDiffResult } from "@/types/repo";
 import { CustomModuleNode, ModuleNode } from "./ModuleNode";
 
 interface ArchitectureCanvasProps {
   nodesData: ArchNodeData[];
   edgesData: ArchEdgeData[];
   selectedModuleId: string | null;
+  branchDiff?: BranchDiffResult | null;
   onSelectModule: (node: ArchNodeData | null) => void;
 }
 
@@ -37,6 +38,7 @@ function CanvasInner({
   nodesData,
   edgesData,
   selectedModuleId,
+  branchDiff,
   onSelectModule,
 }: ArchitectureCanvasProps) {
   const { fitView, setCenter, zoomIn, zoomOut, getViewport, setViewport } =
@@ -52,14 +54,26 @@ function CanvasInner({
 
   const initialNodes: CustomModuleNode[] = useMemo(
     () =>
-      nodesData.map((n) => ({
-        id: n.id,
-        type: "moduleNode",
-        position: n.position,
-        data: n,
-        selected: n.id === selectedModuleId,
-      })),
-    [nodesData, selectedModuleId]
+      nodesData.map((n) => {
+        let diffAdded = 0;
+        let diffModified = 0;
+        if (branchDiff) {
+          for (const df of branchDiff.files) {
+            if (n.files.includes(df.filename)) {
+              if (df.status === "added") diffAdded++;
+              else diffModified++;
+            }
+          }
+        }
+        return {
+          id: n.id,
+          type: "moduleNode",
+          position: n.position,
+          data: { ...n, diffAdded, diffModified },
+          selected: n.id === selectedModuleId,
+        };
+      }),
+    [nodesData, selectedModuleId, branchDiff]
   );
 
   const initialEdges: Edge[] = useMemo(

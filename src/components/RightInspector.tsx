@@ -16,6 +16,7 @@ import {
 import {
   ArchEdgeData,
   ArchNodeData,
+  BranchDiffResult,
   Citation,
   OnboardingGuide,
   QAMessage,
@@ -26,6 +27,7 @@ interface RightInspectorProps {
   nodes: ArchNodeData[];
   edges: ArchEdgeData[];
   selectedModule: ArchNodeData | null;
+  branchDiff?: BranchDiffResult | null;
   onSelectModule: (node: ArchNodeData | null) => void;
   suggestedQuestions: string[];
   messages: QAMessage[];
@@ -40,6 +42,7 @@ export function RightInspector({
   nodes,
   edges,
   selectedModule,
+  branchDiff,
   onSelectModule,
   suggestedQuestions,
   messages,
@@ -162,6 +165,46 @@ export function RightInspector({
           </button>
         )}
       </div>
+
+      {/* Branch Diff Summary Banner */}
+      {branchDiff && (
+        <div
+          className="shrink-0 px-4 py-2.5"
+          style={{
+            backgroundColor: "var(--accent-emerald-bg)",
+            borderBottom: "1px solid var(--border-hairline)",
+          }}
+        >
+          <div className="flex items-center justify-between text-[11.5px] font-semibold" style={{ color: "var(--accent-emerald)" }}>
+            <span>
+              Diff: {branchDiff.baseBranch} → {branchDiff.targetBranch}
+            </span>
+            <span className="font-mono text-[10.5px] tabular-nums">
+              {branchDiff.files.length} changed · {branchDiff.totalCommits} commits
+            </span>
+          </div>
+          <div className="mt-1.5 flex max-h-20 flex-wrap gap-1 overflow-y-auto">
+            {branchDiff.files.slice(0, 12).map((df) => (
+              <button
+                key={df.filename}
+                type="button"
+                onClick={() => onSelectFile(df.filename)}
+                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] hover:underline"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  border: "1px solid var(--border-hairline)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                <span style={{ color: "var(--accent-emerald)" }}>
+                  {df.status === "added" ? "+" : "~"}
+                </span>
+                {df.filename}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Selected Module Summary Banner (if a node on canvas is clicked) */}
       {selectedModule && (

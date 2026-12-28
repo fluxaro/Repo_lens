@@ -13,7 +13,12 @@ import {
 } from "lucide-react";
 import { ArchNodeData, ModuleCategory } from "@/types/repo";
 
-export type CustomModuleNode = Node<ArchNodeData, "moduleNode">;
+export interface ModuleNodeRenderData extends ArchNodeData {
+  diffAdded?: number;
+  diffModified?: number;
+}
+
+export type CustomModuleNode = Node<ModuleNodeRenderData, "moduleNode">;
 
 const CATEGORY_META: Record<
   ModuleCategory,
@@ -30,19 +35,24 @@ const CATEGORY_META: Record<
 export function ModuleNode({ data, selected }: NodeProps<CustomModuleNode>) {
   const meta = CATEGORY_META[data.category] ?? CATEGORY_META.core;
   const Icon = meta.icon;
+  const hasDiff = Boolean((data.diffAdded ?? 0) + (data.diffModified ?? 0) > 0);
 
   return (
     <div
       className="group relative w-[196px] rounded-[9px] transition-all duration-150"
       style={{
-        backgroundColor: data.isHotspot
-          ? "var(--accent-hotspot-bg)"
-          : "var(--bg-surface)",
+        backgroundColor: hasDiff
+          ? "var(--accent-emerald-bg)"
+          : data.isHotspot
+            ? "var(--accent-hotspot-bg)"
+            : "var(--bg-surface)",
         border: selected
           ? "1.5px solid var(--accent-focus)"
-          : data.isHotspot
-            ? "1px solid var(--accent-hotspot-border)"
-            : "1px solid var(--border-hairline)",
+          : hasDiff
+            ? "1.5px solid var(--accent-emerald)"
+            : data.isHotspot
+              ? "1px solid var(--accent-hotspot-border)"
+              : "1px solid var(--border-hairline)",
         boxShadow: selected
           ? "0 0 0 3px var(--accent-focus-bg)"
           : "0 1px 2px rgba(0, 0, 0, 0.03)",
@@ -75,19 +85,35 @@ export function ModuleNode({ data, selected }: NodeProps<CustomModuleNode>) {
             >
               {data.title}
             </h4>
-            {data.isHotspot && (
+            {hasDiff ? (
               <span
-                title="Critical entry / hotspot"
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1 py-0.2 text-[9px] font-medium"
+                title="Changed in branch diff"
+                className="inline-flex shrink-0 items-center rounded-full px-1.5 py-0.2 font-mono text-[9px] font-semibold"
                 style={{
-                  color: "var(--accent-hotspot)",
+                  color: "var(--accent-emerald)",
                   backgroundColor: "var(--bg-surface)",
-                  border: "1px solid var(--accent-hotspot-border)",
+                  border: "1px solid var(--accent-emerald)",
                 }}
               >
-                <Flame className="h-2 w-2" />
-                core
+                {data.diffAdded ? `+${data.diffAdded}` : ""}
+                {data.diffAdded && data.diffModified ? " " : ""}
+                {data.diffModified ? `~${data.diffModified}` : ""}
               </span>
+            ) : (
+              data.isHotspot && (
+                <span
+                  title="Critical entry / hotspot"
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1 py-0.2 text-[9px] font-medium"
+                  style={{
+                    color: "var(--accent-hotspot)",
+                    backgroundColor: "var(--bg-surface)",
+                    border: "1px solid var(--accent-hotspot-border)",
+                  }}
+                >
+                  <Flame className="h-2 w-2" />
+                  core
+                </span>
+              )
             )}
           </div>
           <p

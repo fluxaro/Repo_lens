@@ -7,10 +7,12 @@ import { ArchitectureCanvas } from "@/components/ArchitectureCanvas";
 import { FilePreviewModal } from "@/components/FilePreviewModal";
 import { LandingView, RecentRepoItem } from "@/components/LandingView";
 import { LeftFileRail } from "@/components/LeftFileRail";
+import { QuickOpenModal } from "@/components/QuickOpenModal";
 import { RightInspector } from "@/components/RightInspector";
 import { TopCommandBar } from "@/components/TopCommandBar";
 import {
   ArchNodeData,
+  BranchDiffResult,
   Citation,
   IndexedFile,
   QAMessage,
@@ -19,6 +21,7 @@ import {
 
 const RECENT_STORAGE_KEY = "repolens_recent_repos_v1";
 const API_KEY_STORAGE_KEY = "repolens_gemini_key_v1";
+const GITHUB_TOKEN_STORAGE_KEY = "repolens_github_token_v1";
 
 export default function HomePage() {
   const [viewMode, setViewMode] = useState<"landing" | "workspace">("landing");
@@ -44,8 +47,13 @@ export default function HomePage() {
   } | null>(null);
 
   const [keyModalOpen, setKeyModalOpen] = useState(false);
+  const [quickOpenModalOpen, setQuickOpenModalOpen] = useState(false);
   const [customApiKey, setCustomApiKey] = useState("");
+  const [githubToken, setGithubToken] = useState("");
   const [recentRepos, setRecentRepos] = useState<RecentRepoItem[]>([]);
+
+  const [branchDiff, setBranchDiff] = useState<BranchDiffResult | null>(null);
+  const [isComparing, setIsComparing] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -58,6 +66,8 @@ export default function HomePage() {
         if (raw) setRecentRepos(JSON.parse(raw) as RecentRepoItem[]);
         const savedKey = localStorage.getItem(API_KEY_STORAGE_KEY);
         if (savedKey) setCustomApiKey(savedKey);
+        const savedGh = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
+        if (savedGh) setGithubToken(savedGh);
       } catch {
         // ignore
       }
@@ -65,14 +75,30 @@ export default function HomePage() {
     return () => clearTimeout(timer);
   }, []);
 
-  function handleSaveApiKey(nextKey: string) {
-    setCustomApiKey(nextKey);
-    try {
-      if (nextKey) {
-        localStorage.setItem(API_KEY_STORAGE_KEY, nextKey);
-      } else {
-        localStorage.removeItem(API_KEY_STORAGE_KEY);
+  useEffect(() => {
+    function handleGlobalKeyDown(e: KeyboardEvent) {
+      if (
+        viewMode === "workspace" &&
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === "p"
+      ) {
+        e.preventDefault();
+        setQuickOpenModalOpen((v) => !v);
       }
+    }
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+  }, [viewMode]);
+
+  function handleSaveKeys(nextGeminiKey: string, nextGithubToken: string) {
+    setCustomApiKey(nextGeminiKey);
+    setGithubToken(nextGithubToken);
+    try {
+      if (nextGeminiKey) localStorage.setItem(API_KEY_STORAGE_KEY, nextGeminiKey);
+      else localStorage.removeItem(API_KEY_STORAGE_KEY);
+
+      if (nextGithubToken) localStorage.setItem(GITHUB_TOKEN_STORAGE_KEY, nextGithubToken);
+      else localStorage.removeItem(GITHUB_TOKEN_STORAGE_KEY);
     } catch {
       // ignore
     }
@@ -110,6 +136,7 @@ export default function HomePage() {
     setScanStage(0);
     setErrorMsg(null);
     setSelectedModule(null);
+    setBranchDiff(null);
 
     const t1 = setTimeout(() => setScanStage(1), 700);
     const t2 = setTimeout(() => setScanStage(2), 1800);
@@ -122,6 +149,7 @@ export default function HomePage() {
           repoInput: query,
           branch: targetBranch,
           apiKey: customApiKey || undefined,
+          githubToken: githubToken || undefined,
         }),
       });
       const data = await res.json();
@@ -143,6 +171,40 @@ export default function HomePage() {
       clearTimeout(t2);
       setIsAnalyzing(false);
       setScanStage(0);
+    }
+  }
+
+  async function handleCompareBranches(
+    baseBranch: string,
+    targetBranch: string
+  ) {
+    if (!analysis || isComparing) return;
+    setIsComparing(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch("/api/diff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          owner: analysis.meta.owner,
+          repo: analysis.meta.name,
+          baseBranch,
+          targetBranch,
+          githubToken: githubToken || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to compare branches.");
+      }
+      setBranchDiff(data as BranchDiffResult);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to compare branches."
+      );
+    } finally {
+      setIsComparing(false);
     }
   }
 
@@ -204,7 +266,6 @@ export default function HomePage() {
       return;
     }
 
-    // On-demand fetch for any file in the repo tree
     try {
       const res = await fetch("/api/file", {
         method: "POST",
@@ -216,6 +277,7 @@ export default function HomePage() {
           branch: analysis.meta.branch,
           localRoot: analysis.meta.url,
           filePath,
+          githubToken: githubToken || undefined,
         }),
       });
       const data = await res.json();
@@ -272,7 +334,7 @@ export default function HomePage() {
           onToggleTheme={() =>
             setTheme((t) => (t === "light" ? "dark" : "light"))
           }
-          hasCustomKey={Boolean(customApiKey)}
+          hasCustomKey={Boolean(customApiKey || githubToken)}
           onOpenKeyModal={() => setKeyModalOpen(true)}
           recentRepos={recentRepos}
         />
@@ -290,7 +352,7 @@ export default function HomePage() {
             onToggleTheme={() =>
               setTheme((t) => (t === "light" ? "dark" : "light"))
             }
-            hasCustomKey={Boolean(customApiKey)}
+            hasCustomKey={Boolean(customApiKey || githubToken)}
             onOpenKeyModal={() => setKeyModalOpen(true)}
             onBackToLanding={() => {
               setErrorMsg(null);
@@ -302,6 +364,11 @@ export default function HomePage() {
                 `${analysis.meta.owner}/${analysis.meta.name}`;
               runAnalyze(target, branch);
             }}
+            onCompareBranches={handleCompareBranches}
+            onClearDiff={() => setBranchDiff(null)}
+            activeDiff={branchDiff}
+            isComparing={isComparing}
+            onOpenQuickOpen={() => setQuickOpenModalOpen(true)}
           />
 
           {errorMsg && (
@@ -344,6 +411,7 @@ export default function HomePage() {
                 nodesData={analysis.nodes}
                 edgesData={analysis.edges}
                 selectedModuleId={selectedModule?.id ?? null}
+                branchDiff={branchDiff}
                 onSelectModule={setSelectedModule}
               />
             </div>
@@ -353,6 +421,7 @@ export default function HomePage() {
               nodes={analysis.nodes}
               edges={analysis.edges}
               selectedModule={selectedModule}
+              branchDiff={branchDiff}
               onSelectModule={setSelectedModule}
               suggestedQuestions={analysis.suggestedQuestions}
               messages={messages}
@@ -371,13 +440,28 @@ export default function HomePage() {
               setHighlightRange(null);
             }}
           />
+
+          {quickOpenModalOpen && (
+            <QuickOpenModal
+              fileTree={analysis.fileTree}
+              files={analysis.files}
+              onSelect={(filePath, line) => {
+                handleSelectFile(
+                  filePath,
+                  line ? { start: line, end: line + 8 } : undefined
+                );
+              }}
+              onClose={() => setQuickOpenModalOpen(false)}
+            />
+          )}
         </div>
       )}
 
       {keyModalOpen && (
         <ApiKeyModal
-          currentKey={customApiKey}
-          onSaveKey={handleSaveApiKey}
+          currentGeminiKey={customApiKey}
+          currentGithubToken={githubToken}
+          onSaveKeys={handleSaveKeys}
           onClose={() => setKeyModalOpen(false)}
         />
       )}

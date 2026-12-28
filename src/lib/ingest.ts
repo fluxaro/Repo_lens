@@ -229,7 +229,8 @@ export function parseGitHubInput(
 export async function ingestGitHubRepo(
   owner: string,
   repo: string,
-  requestedBranch?: string
+  requestedBranch?: string,
+  githubToken?: string
 ): Promise<{
   meta: RepoMeta;
   fileTree: FileTreeNode[];
@@ -240,8 +241,9 @@ export async function ingestGitHubRepo(
     Accept: "application/vnd.github+json",
     "User-Agent": "RepoLens-Explorer",
   };
-  if (process.env.GITHUB_TOKEN) {
-    headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  const token = githubToken?.trim() || process.env.GITHUB_TOKEN;
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
 
   const [repoRes, branchesRes] = await Promise.all([
@@ -304,8 +306,12 @@ export async function ingestGitHubRepo(
   await Promise.all(
     sortedForFetch.map(async (item) => {
       try {
+        const rawHeaders: HeadersInit = token
+          ? { Authorization: `Bearer ${token}` }
+          : {};
         const rawRes = await fetch(
-          `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${item.path}`
+          `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${item.path}`,
+          { headers: rawHeaders }
         );
         if (!rawRes.ok) return;
         const text = await rawRes.text();
